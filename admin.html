@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>پنل مدیریت | دیبا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&family=Aref+Ruqaa:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="admin-shell">
+
+  <!-- Login View -->
+  <div id="loginView">
+    <div class="login-box">
+      <h2 class="display">ورود ادمین</h2>
+      <form id="loginForm">
+        <div class="field">
+          <label>ایمیل</label>
+          <input type="email" id="loginEmail" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label>رمز عبور</label>
+          <input type="password" id="loginPassword" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">ورود</button>
+        <div class="msg" id="loginMsg"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dashboard View -->
+  <div id="dashboardView" style="display:none;">
+    <div class="admin-header">
+      <div class="logo display">دیبا · پنل مدیریت</div>
+      <div style="display:flex;gap:14px;align-items:center;">
+        <a href="index.html" class="btn-ghost">مشاهده سایت</a>
+        <button id="logoutBtn" class="btn-danger">خروج</button>
+      </div>
+    </div>
+
+    <div class="admin-body">
+      <div class="admin-grid">
+
+        <div class="admin-form-card">
+          <h3 id="formTitle">افزودن محصول جدید</h3>
+          <form id="productForm">
+            <input type="hidden" id="productId">
+            <div class="field">
+              <label>نام محصول</label>
+              <input type="text" id="pName" required>
+            </div>
+            <div class="field">
+              <label>دسته‌بندی</label>
+              <input type="text" id="pCategory" required placeholder="مثلاً زنانه، مردانه، اکسسوری">
+            </div>
+            <div class="field">
+              <label>قیمت (تومان)</label>
+              <input type="number" id="pPrice" required min="0">
+            </div>
+            <div class="field">
+              <label>لینک تصویر</label>
+              <input type="url" id="pImage" placeholder="https://...">
+            </div>
+            <div class="field">
+              <label>توضیحات</label>
+              <textarea id="pDescription"></textarea>
+            </div>
+            <div style="display:flex;gap:10px;">
+              <button type="submit" class="btn-primary" style="flex:1;" id="submitBtn">ثبت محصول</button>
+              <button type="button" class="btn-ghost" id="cancelEditBtn" style="display:none;">انصراف</button>
+            </div>
+            <div class="msg" id="formMsg"></div>
+          </form>
+        </div>
+
+        <div>
+          <h3 style="margin-bottom:20px;">محصولات ثبت‌شده</h3>
+          <table class="product-table">
+            <thead>
+              <tr>
+                <th>تصویر</th>
+                <th>نام</th>
+                <th>دسته</th>
+                <th>قیمت</th>
+                <th>عملیات</th>
+              </tr>
+            </thead>
+            <tbody id="productsTableBody">
+              <tr><td colspan="5" class="loading-row">در حال بارگذاری...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+  const loginView = document.getElementById('loginView');
+  const dashboardView = document.getElementById('dashboardView');
+  let editingId = null;
+
+  // --- Auth ---
+  async function checkSession(){
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session){
+      loginView.style.display = 'none';
+      dashboardView.style.display = 'block';
+      loadProducts();
+    } else {
+      loginView.style.display = 'block';
+      dashboardView.style.display = 'none';
+    }
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+    const msg = document.getElementById('loginMsg');
+    msg.textContent = 'در حال ورود...';
+    msg.className = 'msg';
+
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error){
+      msg.textContent = 'ایمیل یا رمز عبور اشتباهه. (کاربر ادمین رو باید از پنل Supabase بسازی)';
+      msg.className = 'msg error';
+    } else {
+      checkSession();
+    }
+  });
+
+  document.getElementById('logoutBtn').addEventListener('click', async () => {
+    await supabaseClient.auth.signOut();
+    checkSession();
+  });
+
+  // --- Products CRUD ---
+  async function loadProducts(){
+    const tbody = document.getElementById('productsTableBody');
+    const { data, error } = await supabaseClient.from('products').select('*').order('created_at', { ascending: false });
+
+    if (error){
+      tbody.innerHTML = `<tr><td colspan="5" class="loading-row">خطا: ${error.message}</td></tr>`;
+      return;
+    }
+
+    if (!data || data.length === 0){
+      tbody.innerHTML = `<tr><td colspan="5" class="loading-row">هنوز محصولی ثبت نشده.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.map(p => `
+      <tr>
+        <td><img src="${p.image_url || ''}" alt="${p.name}" onerror="this.style.opacity=0"></td>
+        <td>${p.name}</td>
+        <td>${p.category}</td>
+        <td>${Number(p.price).toLocaleString('fa-IR')}</td>
+        <td>
+          <div class="row-actions">
+            <button class="btn-ghost" onclick='editProduct(${JSON.stringify(p)})'>ویرایش</button>
+            <button class="btn-danger" onclick="deleteProduct('${p.id}')">حذف</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function editProduct(p){
+    editingId = p.id;
+    document.getElementById('formTitle').textContent = 'ویرایش محصول';
+    document.getElementById('pName').value = p.name;
+    document.getElementById('pCategory').value = p.category;
+    document.getElementById('pPrice').value = p.price;
+    document.getElementById('pImage').value = p.image_url || '';
+    document.getElementById('pDescription').value = p.description || '';
+    document.getElementById('submitBtn').textContent = 'ذخیره تغییرات';
+    document.getElementById('cancelEditBtn').style.display = 'inline-block';
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  function resetForm(){
+    editingId = null;
+    document.getElementById('productForm').reset();
+    document.getElementById('formTitle').textContent = 'افزودن محصول جدید';
+    document.getElementById('submitBtn').textContent = 'ثبت محصول';
+    document.getElementById('cancelEditBtn').style.display = 'none';
+  }
+
+  document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
+
+  document.getElementById('productForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formMsg = document.getElementById('formMsg');
+    const payload = {
+      name: document.getElementById('pName').value,
+      category: document.getElementById('pCategory').value,
+      price: parseFloat(document.getElementById('pPrice').value),
+      image_url: document.getElementById('pImage').value,
+      description: document.getElementById('pDescription').value,
+    };
+
+    let result;
+    if (editingId){
+      result = await supabaseClient.from('products').update(payload).eq('id', editingId);
+    } else {
+      result = await supabaseClient.from('products').insert(payload);
+    }
+
+    if (result.error){
+      formMsg.textContent = 'خطا: ' + result.error.message;
+      formMsg.className = 'msg error';
+    } else {
+      formMsg.textContent = editingId ? 'محصول به‌روزرسانی شد.' : 'محصول با موفقیت اضافه شد.';
+      formMsg.className = 'msg success';
+      resetForm();
+      loadProducts();
+    }
+  });
+
+  async function deleteProduct(id){
+    if (!confirm('مطمئنی می‌خوای این محصول رو حذف کنی؟')) return;
+    const { error } = await supabaseClient.from('products').delete().eq('id', id);
+    if (error){
+      alert('خطا در حذف: ' + error.message);
+    } else {
+      loadProducts();
+    }
+  }
+
+  checkSession();
+</script>
+
+</body>
+</html>

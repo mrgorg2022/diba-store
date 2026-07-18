@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دیبا | پوشاک لوکس</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&family=Aref+Ruqaa:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="nav-wrap">
+    <div class="logo display">دیبا</div>
+    <nav>
+      <ul>
+        <li><a href="#products">محصولات</a></li>
+        <li><a href="#story">درباره ما</a></li>
+        <li><a href="admin.html">ورود ادمین</a></li>
+      </ul>
+    </nav>
+    <a href="#products" class="nav-cta">مشاهده مجموعه</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div>
+    <div class="hero-eyebrow">پوشاکی از جنس اصالت</div>
+    <h1 class="display">جایی که پارچه<br><span>روایت می‌شود</span></h1>
+    <p>دیبا از دل صنعت نساجی ایران بیرون آمده؛ هر تکه، برشی از میراثی است که نسل به نسل بافته شده.</p>
+    <a href="#products" class="btn-primary">ورود به مجموعه</a>
+  </div>
+</section>
+
+<div class="boteh-divider">
+  <div class="thread"></div>
+  <svg viewBox="0 0 24 24" fill="none"><path d="M12 2C7 2 4 6 4 11c0 4 2.5 6.5 5 8.5 1-1 1.5-2 1-3.5-.5-1.5-2-2-1.5-4S11 8 12 8s1.5 2 2 3.5 -1 2.5-1.5 4c-.5 1.5 0 2.5 1 3.5 2.5-2 5-4.5 5-8.5 0-5-3-9-8-9z" stroke="#c9a227" stroke-width="1.2"/></svg>
+  <div class="thread"></div>
+</div>
+
+<section class="section" id="products">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-eyebrow">فروشگاه</div>
+      <h2>منتخب دیبا</h2>
+      <p>محصولاتی که همین الان توی فروشگاه موجودن.</p>
+    </div>
+    <div class="category-filters" id="categoryFilters">
+      <button class="active" data-cat="all">همه</button>
+    </div>
+    <div class="products" id="productsGrid">
+      <div class="loading-row" style="grid-column:1/-1;">در حال بارگذاری محصولات...</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="story" style="background:var(--bg-black-2);">
+  <div class="container" style="text-align:center;">
+    <div class="section-eyebrow">درباره دیبا</div>
+    <h2 class="display" style="margin-bottom:20px;">از تار و پود تا تن‌پوش</h2>
+    <p style="max-width:640px;margin:0 auto;color:var(--ivory-dim);font-weight:300;line-height:2;">
+      دیبا نام کهنی برای پارچه‌های زرباف و ابریشمین ایران است. ما ترکیبی از الگوهای امروزی و نقشمایه‌های اصیل ایرانی را در هر مجموعه بازآفرینی می‌کنیم.
+    </p>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom">
+      <span>© ۱۴۰۳ دیبا. تمامی حقوق محفوظ است.</span>
+      <span>ساخته‌شده با علاقه به میراث ایرانی</span>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+  let allProducts = [];
+  let activeCategory = 'all';
+
+  async function loadProducts(){
+    const grid = document.getElementById('productsGrid');
+    const { data, error } = await supabaseClient
+      .from('products')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      grid.innerHTML = `<div class="empty-state">خطا در بارگذاری محصولات. تنظیمات config.js رو چک کن.<br><small>${error.message}</small></div>`;
+      console.error(error);
+      return;
+    }
+
+    allProducts = data || [];
+    buildCategoryFilters();
+    renderProducts();
+  }
+
+  function buildCategoryFilters(){
+    const cats = ['all', ...new Set(allProducts.map(p => p.category))];
+    const wrap = document.getElementById('categoryFilters');
+    wrap.innerHTML = cats.map(c =>
+      `<button data-cat="${c}" class="${c === activeCategory ? 'active' : ''}">${c === 'all' ? 'همه' : c}</button>`
+    ).join('');
+    wrap.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCategory = btn.dataset.cat;
+        wrap.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderProducts();
+      });
+    });
+  }
+
+  function renderProducts(){
+    const grid = document.getElementById('productsGrid');
+    const list = activeCategory === 'all' ? allProducts : allProducts.filter(p => p.category === activeCategory);
+
+    if (list.length === 0){
+      grid.innerHTML = '<div class="empty-state">هنوز محصولی در این دسته ثبت نشده.</div>';
+      return;
+    }
+
+    grid.innerHTML = list.map(p => `
+      <div class="product-card">
+        <div class="product-img"><img src="${p.image_url || 'https://images.unsplash.com/photo-1441984904996-e0b6ba687e04?w=500&q=80'}" alt="${p.name}" loading="lazy"></div>
+        <div class="product-info">
+          <div class="cat">${p.category}</div>
+          <h4>${p.name}</h4>
+          <div class="price">${Number(p.price).toLocaleString('fa-IR')} تومان</div>
+          <button class="btn-primary" style="width:100%;margin-top:14px;" onclick='startPayment(${JSON.stringify(p.name)}, ${p.price})'>خرید</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function startPayment(name, price){
+    try {
+      const callback_url = window.location.origin + '/callback.html?amount=' + price;
+      const res = await fetch('/.netlify/functions/zarinpal-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: price, description: name, callback_url }),
+      });
+      const data = await res.json();
+      if (data.success){
+        window.location.href = data.payment_url;
+      } else {
+        alert('پرداخت شروع نشد: ' + (data.error || 'خطای نامشخص'));
+      }
+    } catch (err){
+      alert('مشکلی در اتصال به درگاه پرداخت پیش اومد.');
+    }
+  }
+
+  loadProducts();
+</script>
+
+</body>
+</html>

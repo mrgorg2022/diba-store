@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نتیجه پرداخت | دیبا</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&family=Aref+Ruqaa:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div style="max-width:520px;margin:100px auto;padding:0 24px;text-align:center;">
+  <div id="resultBox">
+    <div class="hero-eyebrow">در حال بررسی</div>
+    <h2 class="display">لطفاً صبر کن...</h2>
+    <p style="color:var(--ivory-dim);margin-top:16px;">در حال تأیید پرداخت هستیم.</p>
+  </div>
+  <a href="index.html" class="btn-primary" style="margin-top:32px;">بازگشت به فروشگاه</a>
+</div>
+
+<script>
+  async function verifyPayment(){
+    const params = new URLSearchParams(window.location.search);
+    const Authority = params.get('Authority');
+    const Status = params.get('Status');
+    const amount = params.get('amount');
+    const box = document.getElementById('resultBox');
+
+    if (!Authority || !amount){
+      box.innerHTML = `<div class="hero-eyebrow">خطا</div><h2 class="display">اطلاعات پرداخت پیدا نشد.</h2>`;
+      return;
+    }
+
+    try {
+      const res = await fetch(`/.netlify/functions/zarinpal-verify?Authority=${Authority}&Status=${Status}&amount=${amount}`);
+      const data = await res.json();
+
+      if (data.success){
+        box.innerHTML = `
+          <div class="hero-eyebrow">پرداخت موفق</div>
+          <h2 class="display">ممنون از خریدت! 🌙</h2>
+          <p style="color:var(--ivory-dim);margin-top:16px;">کد پیگیری: <b style="color:var(--gold-soft);">${data.ref_id}</b></p>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="hero-eyebrow">پرداخت ناموفق</div>
+          <h2 class="display">پرداخت انجام نشد</h2>
+          <p style="color:var(--ivory-dim);margin-top:16px;">${data.message || 'لطفاً دوباره تلاش کن.'}</p>
+        `;
+      }
+    } catch (err){
+      box.innerHTML = `<div class="hero-eyebrow">خطا</div><h2 class="display">مشکلی پیش اومد.</h2>`;
+    }
+  }
+  verifyPayment();
+</script>
+
+</body>
+</html>
